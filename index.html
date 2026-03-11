@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fortytwo Slicer</title>
+    <style>
+        :root {
+            --bg-color: #3634FF; 
+            --bg-gradient-center: #4A48FF;
+            --bg-gradient-edge: #1C1AAB;
+            --brand-color: #FFFFFF; 
+            --brand-glow: rgba(255, 255, 255, 0.6);
+            --text-color: #FFFFFF;
+            --danger-color: #FF0055;
+            --grid-color: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at center, var(--bg-gradient-center) 0%, var(--bg-gradient-edge) 100%);
+            overflow: hidden;
+            font-family: 'Impact', 'Arial Black', sans-serif; 
+            text-transform: uppercase;
+            touch-action: none; 
+            user-select: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; 
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            padding: 25px 30px;
+            font-size: 28px;
+            font-style: italic;
+            letter-spacing: 2px;
+            color: var(--text-color);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .lives {
+            letter-spacing: 8px;
+            font-size: 32px;
+            filter: drop-shadow(0 0 10px var(--danger-color));
+        }
+
+        .timer-score {
+            display: flex;
+            gap: 40px;
+        }
+
+        .brand-text {
+            color: var(--brand-color);
+            text-shadow: 0 0 10px var(--brand-glow), 0 0 20px var(--brand-glow);
+        }
+
+        #screens {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(20, 20, 90, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+        }
+
+        .screen-content {
+            text-align: center;
+            color: var(--text-color);
+            pointer-events: auto;
+            transform: skewX(-5deg);
+        }
+
+        h1 {
+            font-size: 72px;
+            margin-bottom: 5px;
+            letter-spacing: 4px;
+            text-shadow: 4px 4px 0px rgba(0,0,0,0.4), 0 0 20px rgba(255,255,255,0.4);
+        }
+
+        h1 span {
+            color: var(--brand-color);
+            text-shadow: 0 0 15px var(--brand-glow), 0 0 30px var(--brand-glow);
+        }
+
+        p {
+            font-family: 'Arial Black', sans-serif;
+            font-size: 22px;
+            margin-bottom: 40px;
+            color: #E0E0FF;
+            letter-spacing: 1px;
+            font-style: italic;
+        }
+
+        button {
+            background: transparent;
+            color: var(--brand-color);
+            border: 4px solid var(--brand-color);
+            padding: 15px 50px;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            font-size: 32px;
+            font-style: italic;
+            letter-spacing: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.2);
+            text-shadow: 0 0 5px var(--brand-glow);
+        }
+
+        button:hover {
+            background: var(--brand-color);
+            color: var(--bg-gradient-center);
+            box-shadow: 0 0 30px var(--brand-glow), inset 0 0 20px var(--brand-glow);
+            transform: scale(1.05);
+            text-shadow: none;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        body {
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div class="header">
+            <div class="timer-score">
+                <div>SCORE: <span id="scoreVal" class="brand-text">0</span></div>
+                <div>TIME: <span id="timeVal">00:00</span></div>
+            </div>
+            <div class="lives" id="livesDisplay">❤️❤️❤️</div>
+        </div>
+    </div>
+
+    <div id="screens">
+        <div id="startScreen" class="screen-content">
+            <h1><span>Fortytwo</span> Slicer</h1>
+            <p>Slash the logos. Don't let them drop!</p>
+            <button id="startBtn">Play Now</button>
+        </div>
+
+        <div id="gameOverScreen" class="screen-content hidden">
+            <h1>Game <span>Over</span></h1>
+            <p>Final Score: <span id="finalScore" class="brand-text">0</span></p>
+            <p>Time Survived: <span id="finalTime" class="brand-text">00:00</span></p>
+            <button id="restartBtn">Try Again</button>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const scoreEl = document.getElementById('scoreVal');
+    const timeEl = document.getElementById('timeVal');
+    const livesEl = document.getElementById('livesDisplay');
+    const screensEl = document.getElementById('screens');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalTimeEl = document.getElementById('finalTime');
+
+    let width, height;
+    let isPlaying = false;
+    let score = 0;
+    let lives = 3;
+    let startTime = 0;
+    let timerInterval;
+    let elapsedSeconds = 0;
+    let animationFrameId;
+
+    let targets = [];
+    let particles = [];
+    let sliceTrail = [];
+
+    const COLOR_BRAND = '#FFFFFF'; 
+
+    let audioCtx;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'slice') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1400, now + 0.1);
+            gainNode.gain.setValueAtTime(0.4, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } else if (type === 'miss') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(40, now + 0.5);
+            gainNode.gain.setValueAtTime(0.4, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now);
+            osc.stop(now + 0.5);
+        } else if (type === 'over') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(30, now + 1);
+            gainNode.gain.setValueAtTime(0.5, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 1);
+            osc.start(now);
+            osc.stop(now + 1);
+        }
+    }
+
+    let isSwiping = false;
+
+    function handlePointerDown(e) {
+        if (!isPlaying) return;
+        isSwiping = true;
+        sliceTrail = [];
+        addTrailPoint(e);
+    }
+
+    function handlePointerMove(e) {
+        if (!isPlaying || !isSwiping) return;
+        addTrailPoint(e);
+        checkCollisions();
+    }
+
+    function handlePointerUp() {
+        isSwiping = false;
+        setTimeout(() => { sliceTrail = []; }, 100);
+    }
+
+    function addTrailPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+        
+        if (clientX === undefined) return;
+
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+
+        sliceTrail.push({ x, y, time: Date.now() });
+        if (sliceTrail.length > 10) {
+            sliceTrail.shift();
+        }
+    }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    canvas.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown, {passive: false});
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handlePointerMove(e); }, {passive: false});
+    window.addEventListener('touchend', handlePointerUp);
+
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function startGame() {
+        initAudio();
+        isPlaying = true;
+        score = 0;
+        lives = 3;
+        targets = [];
+        particles = [];
+        sliceTrail = [];
+        elapsedSeconds = 0;
+        
+        updateUI();
+        screensEl.classList.add('hidden');
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+
+        startTime = Date.now();
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            if(isPlaying) {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                updateTimer();
+            }
+        }, 1000);
+
+        spawnTimer = 0;
+        lastTime = performance.now();
+        loop(lastTime);
+    }
+
+    function gameOver() {
+        isPlaying = false;
+        clearInterval(timerInterval);
+        playSound('over');
+        
+        finalScoreEl.innerText = score;
+        finalTimeEl.innerText = formatTime(elapsedSeconds);
+        
+        screensEl.classList.remove('hidden');
+        gameOverScreen.classList.remove('hidden');
+    }
+
+    function updateUI() {
+        scoreEl.innerText = score;
+        let livesStr = '';
+        for(let i=0; i<3; i++) {
+            livesStr += i < lives ? '❤️❤️❤️'.charAt(0) : '🤍'; 
+        }
+        livesEl.innerText = livesStr;
+    }
+
+    function formatTime(seconds) {
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const s = (seconds % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function updateTimer() {
+        timeEl.innerText = formatTime(elapsedSeconds);
+    }
+
+    function loseLife() {
+        lives--;
+        playSound('miss');
+        
+        canvas.style.boxShadow = "inset 0 0 100px var(--danger-color)";
+        setTimeout(() => { canvas.style.boxShadow = "none"; }, 200);
+
+        updateUI();
+        if (lives <= 0) {
+            gameOver();
+        }
+    }
+
+    // Идеально выверенные геометрические пропорции логотипа Fortytwo
+    function drawFortytwoShape(ctx, size) {
+        ctx.fillStyle = COLOR_BRAND;
+        
+        // Масштаб центрируется вокруг оси X=0. Общая ширина лого около 100 юнитов.
+        const scale = size / 100;
+        
+        ctx.save();
+        ctx.scale(scale, scale);
+        
+        // --- 4 Круга (Левая часть) ---
+        const r = 10;
+        
+        ctx.beginPath();
+        ctx.arc(-39, -12, r, 0, Math.PI * 2); // Верхний левый
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(-15, -12, r, 0, Math.PI * 2); // Верхний правый
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(-39, 12, r, 0, Math.PI * 2);  // Нижний левый
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(-15, 12, r, 0, Math.PI * 2);  // Нижний правый
+        ctx.fill();
+
+        // --- 2 Прямоугольника (Правая часть) ---
+        const rectW = 20; // Идеальная ширина в пропорции с кругами
+        const rectH = 44; // Высота от верхнего до нижнего края кругов
+        const rectY = -22;
+        
+        ctx.fillRect(5, rectY, rectW, rectH);  // Левый прямоугольник
+        ctx.fillRect(29, rectY, rectW, rectH); // Правый прямоугольник
+
+        ctx.restore();
+    }
+
+    class Target {
+        constructor() {
+            this.size = Math.max(60, Math.min(width, height) * 0.15);
+            this.x = Math.random() * (width - this.size * 2) + this.size;
+            this.y = height + this.size;
+            
+            const targetX = width / 2 + (Math.random() - 0.5) * width * 0.5;
+            const dx = targetX - this.x;
+            
+            const throwPower = height * (0.015 + Math.random() * 0.005); 
+            
+            this.vx = dx * 0.01;
+            this.vy = -throwPower;
+            
+            this.gravity = height * 0.0002;
+            this.rotation = Math.random() * Math.PI * 2;
+            this.angularVelocity = (Math.random() - 0.5) * 0.1;
+            
+            this.isSliced = false;
+            this.markedForDeletion = false;
+            this.radius = this.size * 0.5; 
+        }
+
+        update(dt) {
+            this.vy += this.gravity * (dt / 16);
+            this.x += this.vx * (dt / 16);
+            this.y += this.vy * (dt / 16);
+            this.rotation += this.angularVelocity * (dt / 16);
+
+            if (!this.isSliced && this.vy > 0 && this.y > height + this.size) {
+                this.markedForDeletion = true;
+                loseLife();
+            }
+
+            if (this.y > height + this.size * 3) {
+                this.markedForDeletion = true;
+            }
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            drawFortytwoShape(ctx, this.size);
+            ctx.restore();
+        }
+    }
+
+    class HalfTarget {
+        constructor(x, y, vx, vy, rotation, size, isLeft) {
+            this.x = x;
+            this.y = y;
+            // Explosive split outwards
+            this.vx = vx + (isLeft ? -4 : 4) + (Math.random()-0.5)*3;
+            this.vy = vy - 3 + (Math.random()-0.5)*3;
+            this.gravity = height * 0.0003;
+            this.rotation = rotation;
+            this.angularVelocity = (isLeft ? -0.15 : 0.15) * (1 + Math.random());
+            this.size = size;
+            this.isLeft = isLeft;
+            this.markedForDeletion = false;
+        }
+
+        update(dt) {
+            this.vy += this.gravity * (dt / 16);
+            this.x += this.vx * (dt / 16);
+            this.y += this.vy * (dt / 16);
+            this.rotation += this.angularVelocity * (dt / 16);
+
+            if (this.y > height + this.size) {
+                this.markedForDeletion = true;
+            }
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            
+            // Разрез идеально делит 4 круга (X < 0) и 2 прямоугольника (X > 0)
+            ctx.beginPath();
+            if (this.isLeft) {
+                ctx.rect(-this.size, -this.size, this.size, this.size * 2);
+            } else {
+                ctx.rect(0, -this.size, this.size, this.size * 2);
+            }
+            ctx.clip();
+            
+            // Легкое отталкивание частей друг от друга для визуального эффекта
+            if(this.isLeft) ctx.translate(-8, 0);
+            else ctx.translate(8, 0);
+
+            drawFortytwoShape(ctx, this.size);
+            
+            // Яркая линия разреза
+            ctx.beginPath();
+            ctx.moveTo(0, -this.size/2);
+            ctx.lineTo(0, this.size/2);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 3;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = COLOR_BRAND;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+    }
+
+    class Particle {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 8 + 3;
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.life = 1.0;
+            this.decay = Math.random() * 0.05 + 0.02;
+            this.size = Math.random() * 5 + 2;
+        }
+        update(dt) {
+            this.x += this.vx * (dt/16);
+            this.y += this.vy * (dt/16);
+            this.life -= this.decay * (dt/16);
+        }
+        draw(ctx) {
+            ctx.globalAlpha = Math.max(0, this.life);
+            ctx.fillStyle = COLOR_BRAND;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = COLOR_BRAND;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+            ctx.shadowBlur = 0; // Reset
+        }
+    }
+
+    function createExplosion(x, y) {
+        for(let i=0; i<20; i++) {
+            particles.push(new Particle(x, y));
+        }
+    }
+
+    function distToSegmentSquared(p, v, w) {
+        let l2 = (v.x - w.x)*(v.x - w.x) + (v.y - w.y)*(v.y - w.y);
+        if (l2 === 0) return (p.x - v.x)*(p.x - v.x) + (p.y - v.y)*(p.y - v.y);
+        let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return (p.x - (v.x + t * (w.x - v.x)))*(p.x - (v.x + t * (w.x - v.x))) +
+               (p.y - (v.y + t * (w.y - v.y)))*(p.y - (v.y + t * (w.y - v.y)));
+    }
+
+    function checkCollisions() {
+        if (sliceTrail.length < 2) return;
+
+        const p1 = sliceTrail[sliceTrail.length - 2];
+        const p2 = sliceTrail[sliceTrail.length - 1];
+
+        for (let i = targets.length - 1; i >= 0; i--) {
+            const target = targets[i];
+            if (target.isSliced) continue;
+
+            const targetCenter = { x: target.x, y: target.y };
+            const distSq = distToSegmentSquared(targetCenter, p1, p2);
+
+            if (distSq <= target.radius * target.radius) {
+                target.isSliced = true;
+                target.markedForDeletion = true;
+                
+                score++;
+                updateUI();
+                playSound('slice');
+                createExplosion(target.x, target.y);
+
+                targets.push(new HalfTarget(target.x, target.y, target.vx, target.vy, target.rotation, target.size, true));
+                targets.push(new HalfTarget(target.x, target.y, target.vx, target.vy, target.rotation, target.size, false));
+            }
+        }
+    }
+
+    let spawnTimer = 0;
+    let lastTime = 0;
+
+    function loop(timestamp) {
+        if (!isPlaying) return;
+        
+        const dt = timestamp - lastTime;
+        lastTime = timestamp;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Gaming style background grid
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 1;
+        const gridSize = 60;
+        ctx.beginPath();
+        for(let x=0; x<width; x+=gridSize) { ctx.moveTo(x,0); ctx.lineTo(x,height); }
+        for(let y=0; y<height; y+=gridSize) { ctx.moveTo(0,y); ctx.lineTo(width,y); }
+        ctx.stroke();
+
+        spawnTimer += dt;
+        const spawnRate = Math.max(700, 2000 - elapsedSeconds * 25); 
+        if (spawnTimer > spawnRate) {
+            let count = Math.random() > 0.6 ? 2 : 1;
+            if (elapsedSeconds > 25 && Math.random() > 0.7) count = 3;
+            
+            for(let i=0; i<count; i++) {
+                setTimeout(() => targets.push(new Target()), i * 200);
+            }
+            spawnTimer = 0;
+        }
+
+        for (let i = targets.length - 1; i >= 0; i--) {
+            let t = targets[i];
+            t.update(dt);
+            if (t.markedForDeletion) {
+                targets.splice(i, 1);
+            } else {
+                t.draw(ctx);
+            }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.update(dt);
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+            } else {
+                p.draw(ctx);
+            }
+        }
+
+        const currentTime = Date.now();
+        sliceTrail = sliceTrail.filter(p => currentTime - p.time < 120); 
+
+        if (sliceTrail.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(sliceTrail[0].x, sliceTrail[0].y);
+            
+            for (let i = 1; i < sliceTrail.length; i++) {
+                const xc = (sliceTrail[i].x + sliceTrail[i - 1].x) / 2;
+                const yc = (sliceTrail[i].y + sliceTrail[i - 1].y) / 2;
+                ctx.quadraticCurveTo(sliceTrail[i - 1].x, sliceTrail[i - 1].y, xc, yc);
+            }
+            ctx.lineTo(sliceTrail[sliceTrail.length - 1].x, sliceTrail[sliceTrail.length - 1].y);
+            
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // Blade glow
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = COLOR_BRAND;
+            
+            // Core bright blade
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+            
+            // Outer energy aura
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+        }
+
+        animationFrameId = requestAnimationFrame(loop);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+
+</script>
+</body>
+</html>
